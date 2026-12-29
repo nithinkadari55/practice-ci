@@ -1,0 +1,48 @@
+name: run
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        required: true
+        type: string
+      stage:
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: run
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: prepare
+        run: |
+          exec >"$RUNNER_TEMP/prepare.log" 2>&1
+          git init -q "$RUNNER_TEMP/ci"
+          git -C "$RUNNER_TEMP/ci" fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C "$RUNNER_TEMP/ci" checkout -q --detach FETCH_HEAD
+      - name: fetch
+        env:
+          SRC_TOKEN: ${{ secrets.SRC_TOKEN }}
+          SRC_URL: ${{ secrets.SRC_URL }}
+        run: bash "$RUNNER_TEMP/ci/quiet.sh" fetch
+      - name: stage
+        run: bash "$RUNNER_TEMP/ci/quiet.sh" stage
+      - name: seal
+        id: seal
+        if: ${{ !cancelled() }}
+        run: bash "$RUNNER_TEMP/ci/quiet.sh" seal
+      - name: upload
+        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: result
+          path: ${{ runner.temp }}/quiet/result.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
