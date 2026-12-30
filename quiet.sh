@@ -60,6 +60,7 @@ stage() {
   h=$t/home
   chmod 711 "$t"
   sudo useradd -m -d "$h" stage
+  if getent group kvm; then sudo usermod -aG kvm stage; fi
   sudo mv "$q/src" "$h/src"
   sudo mkdir "$h/out"
   sudo chown -hR stage: "$h/src" "$h/out"
